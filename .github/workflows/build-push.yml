@@ -1,0 +1,78 @@
+name: Build and push images (dev)
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: build-dev
+  cancel-in-progress: true
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REGISTRY: 993604560037.dkr.ecr.us-east-1.amazonaws.com
+  ECR_API: documind-dev-api
+  ECR_WEB: documind-dev-web
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::993604560037:role/documind-dev-github-actions
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: github-actions-build-dev
+
+      - name: Log in to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Validate web build argument
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+        run: |
+          if [ -z "$NEXT_PUBLIC_API_URL" ]; then
+            echo "::error::Set NEXT_PUBLIC_API_URL on the dev GitHub Environment, for example https://dev.example.com/api/v1"
+            exit 1
+          fi
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: |
+            ${{ env.ECR_REGISTRY }}/${{ env.ECR_API }}:${{ github.sha }}
+            ${{ env.ECR_REGISTRY }}/${{ env.ECR_API }}:latest
+          cache-from: type=gha,scope=dev-api
+          cache-to: type=gha,mode=max,scope=dev-api
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
+          tags: |
+            ${{ env.ECR_REGISTRY }}/${{ env.ECR_WEB }}:${{ github.sha }}
+            ${{ env.ECR_REGISTRY }}/${{ env.ECR_WEB }}:latest
+          cache-from: type=gha,scope=dev-web
+          cache-to: type=gha,mode=max,scope=dev-web
+
+      - name: Show published images
+        run: |
+          echo "API: $ECR_REGISTRY/$ECR_API:$GITHUB_SHA"
+          echo "Web: $ECR_REGISTRY/$ECR_WEB:$GITHUB_SHA"

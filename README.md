@@ -126,6 +126,22 @@ pnpm --filter @documind/web dev
 - `frontend` uses `--no-deps`, so the web container starts on its own and expects an API at `NEXT_PUBLIC_API_URL`.
 - `install.sh` appends `WEB_ORIGIN`, `NEXT_PUBLIC_API_URL`, and `COOKIE_SECURE=false` to `.env` so HTTP cookies work locally.
 
+## Deployment environments
+
+AWS resources are named per environment so dev, demo, and prod never share state:
+
+| Git branch | GitHub Environment | AWS resources     |
+| ---------- | ------------------ | ----------------- |
+| `dev`      | `dev`              | `documind-dev-*`  |
+| `demo`     | `demo`             | `documind-demo-*` |
+| `main`     | `prod`             | `documind-prod-*` |
+
+- `infra/github-oidc-provider.yaml` is account-wide and deployed **once** per AWS account.
+- `infra/github-actions-role.yaml` is deployed **once per environment**. It creates that environment's ECR repositories (`documind-<env>-api`, `documind-<env>-web`) and an IAM role trusted only for the matching branch.
+- `.github/workflows/build-push.yml` currently targets `dev` and reads `NEXT_PUBLIC_API_URL` from the `dev` GitHub Environment. GitHub Actions assumes the role through OIDC; no AWS access keys are stored in GitHub.
+
+To add `demo` or `prod` later: create the branch, deploy the role stack with `Environment=<env> GitHubBranch=<branch>` and the provider ARN, add a matching build job or branch trigger, and set `NEXT_PUBLIC_API_URL` on that GitHub Environment. Protect `prod` with required reviewers.
+
 ## Health endpoint
 
 `GET /api/v1/health` verifies that the API process is up **and** that PostgreSQL answers a query (`SELECT 1`) through Prisma.
@@ -316,8 +332,12 @@ documind-ai/
 │       └── src/index.ts             # API_PREFIX, HealthResponse contract
 ├── docker-compose.yml
 ├── install.sh                       # prerequisites, .env, image build
-├── start.sh                         # run db / backend / frontend / all
+├── start.sh                         # run db / backend / frontend
 ├── .dockerignore
+├── .github/workflows/build-push.yml # dev image build + ECR push
+├── infra/
+│   ├── github-oidc-provider.yaml    # account-wide OIDC provider (once)
+│   └── github-actions-role.yaml     # per-env ECR repos + IAM role
 ├── pnpm-workspace.yaml
 ├── package.json
 ├── .env.example
