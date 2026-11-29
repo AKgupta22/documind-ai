@@ -1,4 +1,4 @@
-name: Build and push images (dev)
+name: deploy:dev
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: build-dev
+  group: deploy-dev
   cancel-in-progress: true
 
 permissions:
@@ -20,7 +20,7 @@ env:
   ECR_WEB: documind-dev-web
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     environment: dev
     steps:
@@ -38,7 +38,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::993604560037:role/documind-dev-github-actions
           aws-region: ${{ env.AWS_REGION }}
-          role-session-name: github-actions-build-dev
+          role-session-name: github-actions-deploy-dev
 
       - name: Log in to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
