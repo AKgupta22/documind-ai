@@ -8,12 +8,15 @@ Parameters:
       - dev
       - demo
       - prod
-  GitHubRepo:
-    Type: String
-    Default: AKgupta22/documind-ai
   GitHubBranch:
     Type: String
     Default: dev
+  GitHubRepositoryId:
+    Type: String
+    Default: '1456926150'
+  GitHubSubjectPrefix:
+    Type: String
+    Default: repo:AKgupta22*/documind-ai*
   OIDCProviderArn:
     Type: String
 
@@ -50,8 +53,9 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:repository_id: !Ref GitHubRepositoryId
               StringLike:
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/${GitHubBranch}
+                token.actions.githubusercontent.com:sub: !Sub ${GitHubSubjectPrefix}:ref:refs/heads/${GitHubBranch}
       Policies:
         - PolicyName: documind-ecr-push
           PolicyDocument:
