@@ -54,8 +54,9 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 token.actions.githubusercontent.com:repository_id: !Ref GitHubRepositoryId
+                token.actions.githubusercontent.com:ref: !Sub refs/heads/${GitHubBranch}
               StringLike:
-                token.actions.githubusercontent.com:sub: !Sub ${GitHubSubjectPrefix}:ref:refs/heads/${GitHubBranch}
+                token.actions.githubusercontent.com:sub: !Sub ${GitHubSubjectPrefix}:environment:${Environment}
       Policies:
         - PolicyName: documind-ecr-push
           PolicyDocument:
