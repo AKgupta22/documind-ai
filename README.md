@@ -101,6 +101,31 @@ pnpm --filter @documind/api dev
 pnpm --filter @documind/web dev
 ```
 
+## Docker (API + web)
+
+`install.sh` checks Docker, creates `.env`, generates `JWT_SALT`, pulls PostgreSQL, and builds both images. `start.sh` runs the containers.
+
+```bash
+./install.sh              # first-time setup and image build
+./install.sh --no-build   # skip the image build
+./install.sh --dev        # also install Node dependencies with pnpm
+
+./start.sh                # Postgres + API + web (applies migrations)
+./start.sh backend        # Postgres + API
+./start.sh frontend       # web only
+./start.sh db             # Postgres only
+./start.sh migrate        # apply Prisma migrations
+./start.sh --build        # rebuild images, then start everything
+./start.sh logs api       # follow logs for one service
+./start.sh stop           # stop containers, keep the DB volume
+```
+
+- Compose builds `api` and `web` from `apps/api/Dockerfile` and `apps/web/Dockerfile`.
+- Inside Compose the API reaches PostgreSQL at `postgres:5432`; the browser uses the published ports `3001` (API) and `3000` (web).
+- `NEXT_PUBLIC_API_URL` is baked into the web image at build time, so changing it requires `./start.sh --build`.
+- `frontend` uses `--no-deps`, so the web container starts on its own and expects an API at `NEXT_PUBLIC_API_URL`.
+- `install.sh` appends `WEB_ORIGIN`, `NEXT_PUBLIC_API_URL`, and `COOKIE_SECURE=false` to `.env` so HTTP cookies work locally.
+
 ## Health endpoint
 
 `GET /api/v1/health` verifies that the API process is up **and** that PostgreSQL answers a query (`SELECT 1`) through Prisma.
@@ -240,6 +265,7 @@ API-only scripts are defined in `apps/api/package.json`; web scripts in `apps/we
 documind-ai/
 ├── apps/
 │   ├── api/
+│   │   ├── Dockerfile
 │   │   ├── prisma/
 │   │   │   └── schema/
 │   │   │       ├── schema.prisma    # datasource + generator
@@ -264,6 +290,7 @@ documind-ai/
 │   │   ├── .env.example
 │   │   └── tsconfig.json
 │   └── web/
+│       ├── Dockerfile
 │       ├── app/                     # App Router: (auth) and (app) route groups
 │       ├── components/
 │       │   ├── ui/                  # shadcn/ui primitives
@@ -288,6 +315,9 @@ documind-ai/
 │   └── shared/
 │       └── src/index.ts             # API_PREFIX, HealthResponse contract
 ├── docker-compose.yml
+├── install.sh                       # prerequisites, .env, image build
+├── start.sh                         # run db / backend / frontend / all
+├── .dockerignore
 ├── pnpm-workspace.yaml
 ├── package.json
 ├── .env.example
@@ -395,7 +425,10 @@ open http://localhost:3000/login   # sign in with a verified API user
   do not match the root `.env` used by Compose.
 - **Port already in use** — change `PORT` in `apps/api/.env`, `POSTGRES_PORT` in the root
   `.env`, or the Next.js port in `apps/web/package.json`; update `NEXT_PUBLIC_API_URL`
-  and `WEB_ORIGIN` accordingly.
+  and `WEB_ORIGIN` accordingly. For `0.0.0.0:5432: address already in use`, run
+  `sudo ss -ltnp | grep :5432` to find the listener, then stop it
+  (`sudo systemctl stop postgresql` or `docker stop <container>`), or set
+  `POSTGRES_PORT=5433` in `.env` and run `./start.sh` again.
 - **`ERR_PNPM_IGNORED_BUILDS`** — pnpm 12 blocks lifecycle scripts by default. The required
   approvals live in `pnpm-workspace.yaml` under `allowBuilds`.
 - **Missing Prisma client types** — run `pnpm db:generate`.
@@ -407,3 +440,5 @@ open http://localhost:3000/login   # sign in with a verified API user
   deployments.
 - **Docker not installed** — install Docker Compose, or point `DATABASE_URL` at any
   reachable PostgreSQL 17 instance.
+- **`DATABASE_URL` looks broken in Docker** — Compose builds it from `POSTGRES_USER`,
+  `POSTGRES_PASSWORD`, and `POSTGRES_DB`, so keep the password URL-safe (avoid `@`, `:`, `/`).
