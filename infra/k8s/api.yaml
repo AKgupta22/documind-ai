@@ -26,6 +26,12 @@ spec:
                 name: documind-config
             - secretRef:
                 name: documind-secrets
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: documind-secrets
+                  key: DATABASE_URL_API
           readinessProbe:
             httpGet:
               path: /api/v1/health
