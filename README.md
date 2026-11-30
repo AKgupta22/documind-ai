@@ -136,8 +136,9 @@ AWS resources are named per environment so dev, demo, and prod never share state
 | `demo`     | `demo`             | `documind-demo-*` |
 | `main`     | `prod`             | `documind-prod-*` |
 
-- `infra/github-oidc-provider.yaml` is account-wide and deployed **once** per AWS account.
-- `infra/github-actions-role.yaml` is deployed **once per environment**. It creates that environment's ECR repositories (`documind-<env>-api`, `documind-<env>-web`) and an IAM role trusted only for the matching branch.
+- The GitHub OIDC provider for `token.actions.githubusercontent.com` is account-wide and created **once** in the IAM console.
+- `infra/github-actions-role.yaml` documents the per-environment ECR repositories (`documind-<env>-api`, `documind-<env>-web`) and IAM role, including the exact trust policy.
+- Kubernetes manifests live in `infra/k8s/`.
 - `.github/workflows/build-push.yml` currently targets `dev` and reads `NEXT_PUBLIC_API_URL` from the `dev` GitHub Environment. GitHub Actions assumes the role through OIDC; no AWS access keys are stored in GitHub.
 
 To add `demo` or `prod` later: create the branch, deploy the role stack with `Environment=<env> GitHubBranch=<branch>` and the provider ARN, add a matching build job or branch trigger, and set `NEXT_PUBLIC_API_URL` on that GitHub Environment. Protect `prod` with required reviewers.
@@ -336,8 +337,14 @@ documind-ai/
 ├── .dockerignore
 ├── .github/workflows/build-push.yml # dev image build + ECR push
 ├── infra/
-│   ├── github-oidc-provider.yaml    # account-wide OIDC provider (once)
-│   └── github-actions-role.yaml     # per-env ECR repos + IAM role
+│   ├── ec2-user-data.sh             # k3s + AWS CLI bootstrap for the EC2
+│   ├── github-actions-role.yaml     # per-env ECR repos + IAM role (reference)
+│   └── k8s/
+│       ├── namespace.yaml
+│       ├── configmap.yaml
+│       ├── migrate-job.yaml
+│       ├── api.yaml
+│       └── web.yaml
 ├── pnpm-workspace.yaml
 ├── package.json
 ├── .env.example

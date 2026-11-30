@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: documind-api
+  namespace: documind
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: documind-api
+  template:
+    metadata:
+      labels:
+        app: documind-api
+    spec:
+      imagePullSecrets:
+        - name: ecr-cred
+      containers:
+        - name: api
+          image: 993604560037.dkr.ecr.us-east-1.amazonaws.com/documind-dev-api:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - configMapRef:
+                name: documind-config
+            - secretRef:
+                name: documind-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 3001
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: documind-api
+  namespace: documind
+spec:
+  selector:
+    app: documind-api
+  ports:
+    - name: http
+      port: 3001
+      targetPort: 3001

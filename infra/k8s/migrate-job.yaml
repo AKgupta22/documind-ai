@@ -1,0 +1,20 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: documind-migrate
+  namespace: documind
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ecr-cred
+      containers:
+        - name: migrate
+          image: 993604560037.dkr.ecr.us-east-1.amazonaws.com/documind-dev-api:latest
+          imagePullPolicy: Always
+          command: ['pnpm', 'prisma:deploy']
+          envFrom:
+            - secretRef:
+                name: documind-secrets
