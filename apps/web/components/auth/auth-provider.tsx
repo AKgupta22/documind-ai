@@ -8,6 +8,11 @@ import {
   useMemo,
   useState,
 } from 'react';
+import {
+  clearSessionHint,
+  hasSessionHint,
+  setSessionHint,
+} from '@/lib/auth/session-hint';
 import type { AuthUser } from '@/lib/auth/types';
 import { getCurrentUser, logout } from '@/services/auth.service';
 
@@ -26,13 +31,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
+    if (!hasSessionHint()) {
+      setIsReady(true);
+      return;
+    }
+
     let active = true;
 
     void getCurrentUser()
       .then((currentUser) => {
-        if (active) {
-          setUser(currentUser);
+        if (!active) {
+          return;
         }
+
+        if (currentUser === null) {
+          clearSessionHint();
+        }
+
+        setUser(currentUser);
       })
       .catch(() => {
         if (active) {
@@ -51,11 +67,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = useCallback((nextUser: AuthUser) => {
+    setSessionHint();
     setUser(nextUser);
   }, []);
 
   const signOut = useCallback(async () => {
     await logout().catch(() => undefined);
+    clearSessionHint();
     setUser(null);
   }, []);
 

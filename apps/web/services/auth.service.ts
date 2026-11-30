@@ -62,8 +62,12 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     const { data } = await apiClient.get<LoginResponse>(AUTH_ME_PATH);
 
     return toAuthUser(data.user);
-  } catch {
-    return null;
+  } catch (error: unknown) {
+    if (toApiError(error).status === 401) {
+      return null;
+    }
+
+    throw error;
   }
 }
 
