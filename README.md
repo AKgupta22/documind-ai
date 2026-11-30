@@ -137,7 +137,10 @@ AWS resources are named per environment so dev, demo, and prod never share state
 | `main`     | `prod`             | `documind-prod-*` |
 
 - The GitHub OIDC provider for `token.actions.githubusercontent.com` is account-wide and created **once** in the IAM console.
-- `infra/github-actions-role.yaml` documents the per-environment ECR repositories (`documind-<env>-api`, `documind-<env>-web`) and IAM role, including the exact trust policy.
+- `.github/workflows/build-push.yml` is the only GitHub Actions workflow. It has two jobs:
+  - `build` (GitHub-hosted): assumes the dev IAM role through OIDC, builds both images, and pushes the commit SHA plus `latest` to ECR.
+  - `deploy` (GitHub-hosted, SSH to the EC2): resets the EC2 repo to the pushed SHA, refreshes `ecr-cred`, runs the migration Job, then rolls out the API and web Deployments.
+- `infra/github-oidc-role.yaml` is an AWS IAM/CloudFormation template for the per-environment ECR repositories and role. It is not a GitHub Action and is not executed by GitHub.
 - Kubernetes manifests live in `infra/k8s/`.
 - `.github/workflows/build-push.yml` currently targets `dev` and reads `NEXT_PUBLIC_API_URL` from the `dev` GitHub Environment. GitHub Actions assumes the role through OIDC; no AWS access keys are stored in GitHub.
 
@@ -338,13 +341,14 @@ documind-ai/
 ├── .github/workflows/build-push.yml # dev image build + ECR push
 ├── infra/
 │   ├── ec2-user-data.sh             # k3s + AWS CLI bootstrap for the EC2
-│   ├── github-actions-role.yaml     # per-env ECR repos + IAM role (reference)
+│   ├── github-oidc-role.yaml        # per-env ECR repos + IAM role (reference)
 │   └── k8s/
 │       ├── namespace.yaml
 │       ├── configmap.yaml
 │       ├── migrate-job.yaml
 │       ├── api.yaml
-│       └── web.yaml
+│       ├── web.yaml
+│       └── ingress.yaml
 ├── pnpm-workspace.yaml
 ├── package.json
 ├── .env.example

@@ -21,6 +21,7 @@ env:
 
 jobs:
   build:
+    name: Build and push images
     runs-on: ubuntu-latest
     environment: dev
     steps:
@@ -73,6 +74,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=dev-web
 
   deploy:
+    name: Deploy to k3s
     needs: build
     runs-on: ubuntu-latest
     environment: dev
@@ -84,7 +86,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "${{ vars.EC2_HOST }}" >> ~/.ssh/known_hosts
 
-      - name: Deploy to k3s
+      - name: Run migrations and roll out workloads
         env:
           EC2_HOST: ${{ vars.EC2_HOST }}
           EC2_USER: ${{ vars.EC2_USER }}
