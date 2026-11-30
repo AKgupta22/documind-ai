@@ -126,6 +126,27 @@ pnpm --filter @documind/web dev
 - `frontend` uses `--no-deps`, so the web container starts on its own and expects an API at `NEXT_PUBLIC_API_URL`.
 - `install.sh` appends `WEB_ORIGIN`, `NEXT_PUBLIC_API_URL`, and `COOKIE_SECURE=false` to `.env` so HTTP cookies work locally.
 
+## Deployment environments
+
+AWS resources are named per environment so dev, demo, and prod never share state:
+
+| Git branch | GitHub Environment | AWS resources     |
+| ---------- | ------------------ | ----------------- |
+| `dev`      | `dev`              | `documind-dev-*`  |
+| `demo`     | `demo`             | `documind-demo-*` |
+| `main`     | `prod`             | `documind-prod-*` |
+
+- The GitHub OIDC provider for `token.actions.githubusercontent.com` is account-wide and created **once** in the IAM console.
+- `.github/workflows/build-push.yml` is the only GitHub Actions workflow. It has two jobs:
+  - `build` (GitHub-hosted): assumes the dev IAM role through OIDC, builds both images, and pushes the commit SHA plus `latest` to ECR.
+  - `deploy` (GitHub-hosted, SSH to the EC2): resets the EC2 repo to the pushed SHA, refreshes `ecr-cred`, runs the migration Job, then rolls out the API and web Deployments.
+- `infra/github-oidc-role.yaml` is an AWS IAM/CloudFormation template for the per-environment ECR repositories and role. It is not a GitHub Action and is not executed by GitHub.
+- Kubernetes manifests live in `infra/k8s/`.
+- HTTPS is issued by cert-manager + Let's Encrypt through Traefik. `infra/k8s/cluster-issuer.yaml` defines the issuer, and the Ingress requests a certificate for `dev.statelume.com` into the `documind-tls` Secret.
+- `.github/workflows/build-push.yml` currently targets `dev` and reads `NEXT_PUBLIC_API_URL` from the `dev` GitHub Environment. GitHub Actions assumes the role through OIDC; no AWS access keys are stored in GitHub.
+
+To add `demo` or `prod` later: create the branch, deploy the role stack with `Environment=<env> GitHubBranch=<branch>` and the provider ARN, add a matching build job or branch trigger, and set `NEXT_PUBLIC_API_URL` on that GitHub Environment. Protect `prod` with required reviewers.
+
 ## Health endpoint
 
 `GET /api/v1/health` verifies that the API process is up **and** that PostgreSQL answers a query (`SELECT 1`) through Prisma.
@@ -316,8 +337,20 @@ documind-ai/
 │       └── src/index.ts             # API_PREFIX, HealthResponse contract
 ├── docker-compose.yml
 ├── install.sh                       # prerequisites, .env, image build
-├── start.sh                         # run db / backend / frontend / all
+├── start.sh                         # run db / backend / frontend
 ├── .dockerignore
+├── .github/workflows/build-push.yml # dev image build + ECR push
+├── infra/
+│   ├── ec2-user-data.sh             # k3s + AWS CLI bootstrap for the EC2
+│   ├── github-oidc-role.yaml        # per-env ECR repos + IAM role (reference)
+│   └── k8s/
+│       ├── namespace.yaml
+│       ├── configmap.yaml
+│       ├── migrate-job.yaml
+│       ├── api.yaml
+│       ├── web.yaml
+│       ├── cluster-issuer.yaml
+│       └── ingress.yaml
 ├── pnpm-workspace.yaml
 ├── package.json
 ├── .env.example

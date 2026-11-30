@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: documind-config
+  namespace: documind
+data:
+  NODE_ENV: production
+  PORT: '3001'
+  WEB_ORIGIN: https://dev.statelume.com
+  COOKIE_SECURE: 'true'
+  COOKIE_SAME_SITE: lax
