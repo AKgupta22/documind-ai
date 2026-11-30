@@ -20,25 +20,19 @@ env:
   ECR_WEB: documind-dev-web
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     environment: dev
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Show OIDC token claims
-        run: |
-          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
-          node -e 'const p=process.argv[1].split(".")[1]; console.log(JSON.stringify(JSON.parse(Buffer.from(p,"base64url").toString()),null,2))' "$TOKEN"
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::993604560037:role/documind-dev-github-actions
           aws-region: ${{ env.AWS_REGION }}
-          role-session-name: github-actions-deploy-dev
+          role-session-name: github-actions-build-dev
 
       - name: Log in to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
@@ -78,7 +72,45 @@ jobs:
           cache-from: type=gha,scope=dev-web
           cache-to: type=gha,mode=max,scope=dev-web
 
-      - name: Show published images
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - name: Set up SSH
         run: |
-          echo "API: $ECR_REGISTRY/$ECR_API:$GITHUB_SHA"
-          echo "Web: $ECR_REGISTRY/$ECR_WEB:$GITHUB_SHA"
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ vars.EC2_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Deploy to k3s
+        env:
+          EC2_HOST: ${{ vars.EC2_HOST }}
+          EC2_USER: ${{ vars.EC2_USER }}
+          SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "$EC2_USER@$EC2_HOST" "SHA=$SHA bash -s" <<'REMOTE'
+          set -euo pipefail
+          export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+          cd "$HOME/documind-ai"
+
+          git fetch origin
+          git reset --hard "$SHA"
+
+          kubectl -n documind create secret docker-registry ecr-cred \
+            --docker-server=993604560037.dkr.ecr.us-east-1.amazonaws.com \
+            --docker-username=AWS \
+            --docker-password="$(aws ecr get-login-password --region us-east-1)" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+          kubectl -n documind delete job documind-migrate --ignore-not-found
+          sed "s|documind-dev-api:latest|documind-dev-api:${SHA}|" infra/k8s/migrate-job.yaml | kubectl apply -f -
+          kubectl -n documind wait --for=condition=complete job/documind-migrate --timeout=300s
+
+          sed "s|documind-dev-api:latest|documind-dev-api:${SHA}|" infra/k8s/api.yaml | kubectl apply -f -
+          kubectl -n documind rollout status deployment/documind-api --timeout=180s
+
+          sed "s|documind-dev-web:latest|documind-dev-web:${SHA}|" infra/k8s/web.yaml | kubectl apply -f -
+          kubectl -n documind rollout status deployment/documind-web --timeout=180s
+          REMOTE
