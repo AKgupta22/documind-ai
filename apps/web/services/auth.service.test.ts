@@ -215,6 +215,17 @@ describe('auth service', () => {
     await expect(getCurrentUser()).resolves.toBeNull();
   });
 
+  it('rethrows non-auth failures instead of treating them as logged out', async () => {
+    apiClient.defaults.adapter = async (config) => {
+      throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+    };
+
+    await expect(getCurrentUser()).rejects.toEqual({
+      message:
+        'Could not reach the DocuMind API. Check your connection and try again.',
+    });
+  });
+
   it('posts to the logout endpoint', async () => {
     const requests: InternalAxiosRequestConfig[] = [];
     apiClient.defaults.adapter = async (config) => {

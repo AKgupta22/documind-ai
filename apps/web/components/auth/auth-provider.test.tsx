@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from '@/components/auth/auth-provider';
+import {
+  clearSessionHint,
+  hasSessionHint,
+  setSessionHint,
+} from '@/lib/auth/session-hint';
 
 const authServiceMocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -33,12 +38,26 @@ function renderProvider() {
 
 describe('AuthProvider', () => {
   beforeEach(() => {
+    setSessionHint();
     authServiceMocks.getCurrentUser.mockReset();
     authServiceMocks.logout.mockReset();
   });
 
   afterEach(() => {
+    clearSessionHint();
     vi.restoreAllMocks();
+  });
+
+  it('skips hydration when there is no session hint', async () => {
+    clearSessionHint();
+
+    renderProvider();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ready')).toHaveTextContent('true');
+    });
+    expect(screen.getByTestId('user')).toHaveTextContent('none');
+    expect(authServiceMocks.getCurrentUser).not.toHaveBeenCalled();
   });
 
   it('hydrates the session user from the API', async () => {
@@ -55,6 +74,18 @@ describe('AuthProvider', () => {
       expect(screen.getByTestId('user')).toHaveTextContent('Avery Morgan');
     });
     expect(screen.getByTestId('ready')).toHaveTextContent('true');
+  });
+
+  it('clears the session hint when the API reports no session', async () => {
+    authServiceMocks.getCurrentUser.mockResolvedValue(null);
+
+    renderProvider();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ready')).toHaveTextContent('true');
+    });
+    expect(screen.getByTestId('user')).toHaveTextContent('none');
+    expect(hasSessionHint()).toBe(false);
   });
 
   it('clears the user after a successful logout', async () => {
@@ -78,5 +109,6 @@ describe('AuthProvider', () => {
       expect(screen.getByTestId('user')).toHaveTextContent('none');
     });
     expect(authServiceMocks.logout).toHaveBeenCalledOnce();
+    expect(hasSessionHint()).toBe(false);
   });
 });
