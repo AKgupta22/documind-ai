@@ -100,6 +100,9 @@ jobs:
           git fetch origin
           git reset --hard "$SHA"
 
+          kubectl apply -f infra/k8s/namespace.yaml
+          kubectl apply -f infra/k8s/configmap.yaml
+
           kubectl -n documind create secret docker-registry ecr-cred \
             --docker-server=993604560037.dkr.ecr.us-east-1.amazonaws.com \
             --docker-username=AWS \
@@ -115,4 +118,9 @@ jobs:
 
           sed "s|documind-dev-web:latest|documind-dev-web:${SHA}|" infra/k8s/web.yaml | kubectl apply -f -
           kubectl -n documind rollout status deployment/documind-web --timeout=180s
+
+          if kubectl get crd clusterissuers.cert-manager.io >/dev/null 2>&1; then
+            kubectl apply -f infra/k8s/cluster-issuer.yaml
+          fi
+          kubectl apply -f infra/k8s/ingress.yaml
           REMOTE

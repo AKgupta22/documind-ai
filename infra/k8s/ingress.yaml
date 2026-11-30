@@ -3,8 +3,14 @@ kind: Ingress
 metadata:
   name: documind
   namespace: documind
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - dev.statelume.com
+      secretName: documind-tls
   rules:
     - host: dev.statelume.com
       http:

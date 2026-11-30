@@ -6,6 +6,6 @@ metadata:
 data:
   NODE_ENV: production
   PORT: '3001'
-  WEB_ORIGIN: http://localhost:3000
-  COOKIE_SECURE: 'false'
+  WEB_ORIGIN: https://dev.statelume.com
+  COOKIE_SECURE: 'true'
   COOKIE_SAME_SITE: lax

@@ -142,6 +142,7 @@ AWS resources are named per environment so dev, demo, and prod never share state
   - `deploy` (GitHub-hosted, SSH to the EC2): resets the EC2 repo to the pushed SHA, refreshes `ecr-cred`, runs the migration Job, then rolls out the API and web Deployments.
 - `infra/github-oidc-role.yaml` is an AWS IAM/CloudFormation template for the per-environment ECR repositories and role. It is not a GitHub Action and is not executed by GitHub.
 - Kubernetes manifests live in `infra/k8s/`.
+- HTTPS is issued by cert-manager + Let's Encrypt through Traefik. `infra/k8s/cluster-issuer.yaml` defines the issuer, and the Ingress requests a certificate for `dev.statelume.com` into the `documind-tls` Secret.
 - `.github/workflows/build-push.yml` currently targets `dev` and reads `NEXT_PUBLIC_API_URL` from the `dev` GitHub Environment. GitHub Actions assumes the role through OIDC; no AWS access keys are stored in GitHub.
 
 To add `demo` or `prod` later: create the branch, deploy the role stack with `Environment=<env> GitHubBranch=<branch>` and the provider ARN, add a matching build job or branch trigger, and set `NEXT_PUBLIC_API_URL` on that GitHub Environment. Protect `prod` with required reviewers.
@@ -348,6 +349,7 @@ documind-ai/
 │       ├── migrate-job.yaml
 │       ├── api.yaml
 │       ├── web.yaml
+│       ├── cluster-issuer.yaml
 │       └── ingress.yaml
 ├── pnpm-workspace.yaml
 ├── package.json
