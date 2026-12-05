@@ -4,6 +4,7 @@ import type { AuthConfig } from '../config/auth';
 import type { PrismaClient } from '../generated/prisma/client';
 import { createAuthRouter } from './auth.routes';
 import { createHealthRouter } from './health.routes';
+import { createUsersRouter } from './users.routes';
 
 export function createApiRouter(
   prisma: PrismaClient,
@@ -13,6 +14,7 @@ export function createApiRouter(
 
   router.use('/health', createHealthRouter(prisma));
   router.use(AUTH_PATH, createAuthRouter(prisma, auth));
+  router.use('/users', createUsersRouter(prisma, auth));
 
   return router;
 }
