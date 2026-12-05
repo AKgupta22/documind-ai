@@ -3,6 +3,7 @@ export interface AuthUser {
   name: string;
   email: string;
   initials: string;
+  profilePictureUrl?: string;
 }
 
 export interface ResetPasswordInput {

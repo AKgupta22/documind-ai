@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Brand } from '@/components/shared/brand';
 import { NAV_ITEMS } from '@/components/shared/navigation';
+import { UserAvatar } from '@/components/shared/user-avatar';
 import { Button } from '@/components/ui/button';
 import type { AuthUser } from '@/lib/auth/types';
 import { cn } from '@/lib/utils';
@@ -107,9 +108,7 @@ export function AppSidebar({
             collapsed && 'justify-center px-0',
           )}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-xs font-semibold text-primary">
-            {user?.initials ?? 'DM'}
-          </span>
+          <UserAvatar user={user} />
           {collapsed ? (
             <span className="sr-only">{user?.name ?? 'Account'}</span>
           ) : (

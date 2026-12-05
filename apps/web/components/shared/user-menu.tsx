@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { AuthUser } from '@/lib/auth/types';
+import { UserAvatar } from '@/components/shared/user-avatar';
 
 interface UserMenuProps {
   user: AuthUser | null;
@@ -29,9 +30,7 @@ export function UserMenu({ user, onSignOut }: UserMenuProps) {
           aria-label={user ? `Account menu for ${user.name}` : 'Account menu'}
         >
           {user ? (
-            <span className="flex size-8 items-center justify-center rounded-full bg-primary-subtle text-xs font-semibold text-primary">
-              {user.initials}
-            </span>
+            <UserAvatar user={user} />
           ) : (
             <User className="size-4" aria-hidden="true" />
           )}

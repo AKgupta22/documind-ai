@@ -13,17 +13,18 @@ export function createUsersRouter(
 ): Router {
   const router = Router();
   const requireAuth = createRequireAuth(auth);
+  const getProfilePreSignedUrl = createGetProfilePreSignedURLController();
+  const updateProfilePicture =
+    createUpdateProfilePictureController(prisma);
 
+  router.get('/getPresignedProfileURL', requireAuth, getProfilePreSignedUrl);
+  router.post('/getPresignedProfileURL', requireAuth, getProfilePreSignedUrl);
   router.post(
-    '/getPresignedProfileURL',
+    '/updateProfilePictureId',
     requireAuth,
-    createGetProfilePreSignedURLController(),
+    updateProfilePicture,
   );
-  router.post(
-    '/updateProfilePicureID',
-    requireAuth,
-    createUpdateProfilePictureController(prisma),
-  );
+  router.post('/updateProfilePicureID', requireAuth, updateProfilePicture);
 
   return router;
 }

@@ -1,8 +1,18 @@
 import { hash } from 'bcryptjs';
 import { describe, expect, it, vi } from 'vitest';
+
+const { getPresignedDownloadUrlMock } = vi.hoisted(() => ({
+  getPresignedDownloadUrlMock: vi.fn(),
+}));
+
+vi.mock('../../src/services/s3.service', () => ({
+  getPresignedDownloadUrl: getPresignedDownloadUrlMock,
+}));
+
 import type { AuthConfig } from '../../src/config/auth.ts';
 import type { PrismaClient } from '../../src/generated/prisma/client.ts';
 import {
+  getSessionUser,
   loginUser,
   logoutUser,
   refreshSession,
@@ -27,6 +37,7 @@ interface UserRecord {
   isActive: boolean;
   isEmailVerified: boolean;
   refreshToken: string | null;
+  profilePictureId: string | null;
 }
 
 function createPrismaStub(user: UserRecord | null) {
@@ -55,6 +66,7 @@ async function verifiedUser(
     isActive: true,
     isEmailVerified: true,
     refreshToken: null,
+    profilePictureId: null,
     ...overrides,
   };
 }
@@ -89,6 +101,48 @@ describe('validateLoginRequest', () => {
       ok: true,
       data: { email: 'avery@example.com', password: 'Password1' },
     });
+  });
+});
+
+describe('getSessionUser', () => {
+  it('includes a presigned URL when the user has a profile picture', async () => {
+    const profilePictureId = 'images/profile-pictures/avatar.png_123';
+    getPresignedDownloadUrlMock.mockResolvedValue(
+      'https://signed.example/profile.png',
+    );
+    const { prisma } = createPrismaStub(
+      await verifiedUser({ profilePictureId }),
+    );
+
+    await expect(getSessionUser(prisma, 'user-1')).resolves.toEqual({
+      ok: true,
+      user: {
+        id: 'user-1',
+        fullname: 'Avery Morgan',
+        email: 'avery@example.com',
+        isEmailVerified: true,
+        profilePictureUrl: 'https://signed.example/profile.png',
+      },
+    });
+    expect(getPresignedDownloadUrlMock).toHaveBeenCalledWith(
+      profilePictureId,
+      60 * 60,
+    );
+  });
+
+  it('omits the URL when the user has no profile picture', async () => {
+    const { prisma } = createPrismaStub(await verifiedUser());
+
+    await expect(getSessionUser(prisma, 'user-1')).resolves.toEqual({
+      ok: true,
+      user: {
+        id: 'user-1',
+        fullname: 'Avery Morgan',
+        email: 'avery@example.com',
+        isEmailVerified: true,
+      },
+    });
+    expect(getPresignedDownloadUrlMock).not.toHaveBeenCalled();
   });
 });
 

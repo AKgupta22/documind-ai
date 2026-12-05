@@ -24,9 +24,11 @@ const profilePictureUploadSchema = z.object({
 
 export function createGetProfilePreSignedURLController(): RequestHandler {
   return async (request, response) => {
+    const input =
+      request.method === 'GET' ? request.query : (request.body ?? {});
     const validation = validateWithSchema(
       profilePictureUploadSchema,
-      request.body ?? {},
+      input,
     );
 
     if (!validation.ok) {

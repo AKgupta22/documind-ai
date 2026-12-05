@@ -14,6 +14,12 @@ export const AUTH_LOGOUT_PATH = `${AUTH_PATH}/logout`;
 
 export const AUTH_ME_PATH = `${AUTH_PATH}/me`;
 
+export const USERS_PATH = '/users';
+
+export const USERS_PROFILE_PRESIGNED_URL_PATH = `${USERS_PATH}/getPresignedProfileURL`;
+
+export const USERS_PROFILE_PICTURE_PATH = `${USERS_PATH}/updateProfilePictureId`;
+
 export interface SignupRequest {
   fullname: string;
   email: string;
@@ -46,6 +52,7 @@ export interface LoginUser {
   fullname: string;
   email: string;
   isEmailVerified: boolean;
+  profilePictureUrl?: string;
 }
 
 export interface LoginResponse {

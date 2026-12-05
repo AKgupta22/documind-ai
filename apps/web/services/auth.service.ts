@@ -17,6 +17,7 @@ interface ApiUser {
   fullname: string;
   email: string;
   isEmailVerified: boolean;
+  profilePictureUrl?: string;
 }
 
 export async function signup(input: SignupRequest): Promise<AuthResult> {
@@ -81,5 +82,8 @@ function toAuthUser(user: ApiUser): AuthUser {
     name: user.fullname,
     email: user.email,
     initials: initialsFromName(user.fullname),
+    ...(user.profilePictureUrl
+      ? { profilePictureUrl: user.profilePictureUrl }
+      : {}),
   };
 }

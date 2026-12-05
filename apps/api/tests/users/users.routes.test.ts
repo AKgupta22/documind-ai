@@ -155,13 +155,33 @@ describe('users routes', () => {
     });
   });
 
-  describe('POST /updateProfilePicureID', () => {
+  it('accepts query parameters on GET', async () => {
+    const { prisma } = prismaStub();
+    const baseUrl = await startApp(prisma);
+
+    const response = await fetch(
+      `${baseUrl}/api/v1/users/getPresignedProfileURL?fileName=avatar.png&contentType=image%2Fpng`,
+      { headers: { Cookie: accessCookie() } },
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      preSignedURL: 'https://signed.example/upload',
+      fileKey: 'images/profile-pictures/avatar.png_123',
+    });
+    expect(getPutPresignedUrlForProfileMock).toHaveBeenCalledWith(
+      'avatar.png',
+      'image/png',
+    );
+  });
+
+  describe('POST /updateProfilePictureId', () => {
     it('updates the current user profile picture id', async () => {
       const { prisma, updateMany } = prismaStub();
       const baseUrl = await startApp(prisma);
       const fileKey = 'images/profile-pictures/avatar.png_123';
 
-      const response = await postJson(baseUrl, '/updateProfilePicureID', {
+      const response = await postJson(baseUrl, '/updateProfilePictureId', {
         fileKey,
       });
 
@@ -179,7 +199,7 @@ describe('users routes', () => {
       const { prisma, updateMany } = prismaStub();
       const baseUrl = await startApp(prisma);
 
-      const response = await postJson(baseUrl, '/updateProfilePicureID', {});
+      const response = await postJson(baseUrl, '/updateProfilePictureId', {});
       const body = (await response.json()) as {
         error: string;
         fieldErrors: Record<string, string>;
@@ -195,7 +215,7 @@ describe('users routes', () => {
       const { prisma } = prismaStub({ updateCount: 0 });
       const baseUrl = await startApp(prisma);
 
-      const response = await postJson(baseUrl, '/updateProfilePicureID', {
+      const response = await postJson(baseUrl, '/updateProfilePictureId', {
         fileKey: 'images/profile-pictures/avatar.png_123',
       });
 
