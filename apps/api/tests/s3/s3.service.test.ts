@@ -116,6 +116,18 @@ describe('s3.service', () => {
       expect(url).toBe('https://signed.example/object');
     });
 
+    it('accepts a custom expiry for the signed URL', async () => {
+      const fileKey = 'images/profile-pictures/avatar.png_123';
+
+      await getPresignedDownloadUrl(fileKey, 60 * 60);
+
+      expect(getSignedUrlMock).toHaveBeenCalledWith(
+        expect.anything(),
+        { input: { Bucket: 'test-bucket', Key: fileKey } },
+        { expiresIn: 60 * 60 },
+      );
+    });
+
     it('rejects an empty file key', async () => {
       await expect(getPresignedDownloadUrl('  ')).rejects.toThrow(
         'File key is required.',

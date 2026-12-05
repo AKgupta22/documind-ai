@@ -9,10 +9,12 @@ import {
   type TokenPair,
   verifyToken,
 } from './token.service';
+import { getPresignedDownloadUrl } from './s3.service';
 import { validateWithSchema } from './validation.service';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_EMAIL_LENGTH = 254;
+const PROFILE_PICTURE_URL_TTL_SECONDS = 60 * 60;
 
 export type LoginField = keyof LoginRequest;
 
@@ -57,6 +59,40 @@ export type SessionResult =
   | { ok: true; user: LoginUser }
   | { ok: false };
 
+interface SessionUserRecord {
+  id: string;
+  fullname: string;
+  email: string;
+  isEmailVerified: boolean;
+  profilePictureId: string | null;
+}
+
+async function toLoginUser(user: SessionUserRecord): Promise<LoginUser> {
+  const base: LoginUser = {
+    id: user.id,
+    fullname: user.fullname,
+    email: user.email,
+    isEmailVerified: user.isEmailVerified,
+  };
+
+  if (!user.profilePictureId) {
+    return base;
+  }
+
+  try {
+    return {
+      ...base,
+      profilePictureUrl: await getPresignedDownloadUrl(
+        user.profilePictureId,
+        PROFILE_PICTURE_URL_TTL_SECONDS,
+      ),
+    };
+  } catch (error: unknown) {
+    console.error('Failed to create a profile picture URL', error);
+    return base;
+  }
+}
+
 export function validateLoginRequest(body: unknown): LoginValidationResult {
   return validateWithSchema(loginSchema, body);
 }
@@ -73,6 +109,7 @@ export async function getSessionUser(
       email: true,
       isActive: true,
       isEmailVerified: true,
+      profilePictureId: true,
     },
   });
 
@@ -82,12 +119,7 @@ export async function getSessionUser(
 
   return {
     ok: true,
-    user: {
-      id: user.id,
-      fullname: user.fullname,
-      email: user.email,
-      isEmailVerified: user.isEmailVerified,
-    },
+    user: await toLoginUser(user),
   };
 }
 
@@ -105,6 +137,7 @@ export async function loginUser(
       password: true,
       isActive: true,
       isEmailVerified: true,
+      profilePictureId: true,
     },
   });
 
@@ -138,12 +171,7 @@ export async function loginUser(
 
   return {
     ok: true,
-    user: {
-      id: user.id,
-      fullname: user.fullname,
-      email: user.email,
-      isEmailVerified: user.isEmailVerified,
-    },
+    user: await toLoginUser(user),
     tokens,
   };
 }
@@ -168,6 +196,7 @@ export async function refreshSession(
       refreshToken: true,
       isActive: true,
       isEmailVerified: true,
+      profilePictureId: true,
     },
   });
 
@@ -199,12 +228,7 @@ export async function refreshSession(
 
   return {
     ok: true,
-    user: {
-      id: user.id,
-      fullname: user.fullname,
-      email: user.email,
-      isEmailVerified: user.isEmailVerified,
-    },
+    user: await toLoginUser(user),
     tokens,
   };
 }

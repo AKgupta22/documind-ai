@@ -131,7 +131,10 @@ export async function getPutPresignedUrlForProfile(
   return { preSignedURL, fileKey };
 }
 
-export async function getPresignedDownloadUrl(fileKey: string): Promise<string> {
+export async function getPresignedDownloadUrl(
+  fileKey: string,
+  expiresInSeconds: number = PRESIGNED_URL_TTL_SECONDS,
+): Promise<string> {
   const config = readS3Config();
   const safeFileKey = normalizeFileKey(fileKey);
 
@@ -141,6 +144,6 @@ export async function getPresignedDownloadUrl(fileKey: string): Promise<string> 
   });
 
   return getSignedUrl(getS3Client(config), command, {
-    expiresIn: PRESIGNED_URL_TTL_SECONDS,
+    expiresIn: expiresInSeconds,
   });
 }

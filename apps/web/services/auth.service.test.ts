@@ -200,6 +200,27 @@ describe('auth service', () => {
     expect(requests[0]?.method).toBe('get');
   });
 
+  it('maps the presigned profile picture URL from /auth/me', async () => {
+    apiClient.defaults.adapter = async (config) =>
+      response(config, {
+        user: {
+          id: 'user-1',
+          fullname: 'Avery Morgan',
+          email: 'avery@example.com',
+          isEmailVerified: true,
+          profilePictureUrl: 'https://signed.example/profile.png',
+        },
+      });
+
+    await expect(getCurrentUser()).resolves.toEqual({
+      id: 'user-1',
+      name: 'Avery Morgan',
+      email: 'avery@example.com',
+      initials: 'AM',
+      profilePictureUrl: 'https://signed.example/profile.png',
+    });
+  });
+
   it('returns null when there is no authenticated session', async () => {
     apiClient.defaults.adapter = async (config) => {
       throw new AxiosError(
