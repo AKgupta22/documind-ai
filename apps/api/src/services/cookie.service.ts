@@ -1,9 +1,24 @@
-import type { CookieOptions, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import type { CookieConfig } from '../config/auth';
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
 } from '../config/auth';
+
+export function readCookie(
+  request: Request,
+  name: string,
+): string | undefined {
+  const cookies: unknown = request.cookies;
+
+  if (typeof cookies !== 'object' || cookies === null) {
+    return undefined;
+  }
+
+  const token = (cookies as Record<string, unknown>)[name];
+
+  return typeof token === 'string' && token.length > 0 ? token : undefined;
+}
 
 export function buildAuthCookieOptions(
   cookie: CookieConfig,

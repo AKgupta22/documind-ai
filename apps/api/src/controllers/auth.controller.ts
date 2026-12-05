@@ -4,18 +4,19 @@ import type {
   SignupErrorResponse,
   SignupResponse,
 } from '@documind/shared';
-import type { Request, RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 import type { AuthConfig } from '../config/auth';
 import {
-  ACCESS_TOKEN_COOKIE,
   ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_COOKIE,
   REFRESH_TOKEN_TTL_SECONDS,
 } from '../config/auth';
 import type { PrismaClient } from '../generated/prisma/client';
+import { getAuthPayload } from '../middlewares/auth.middleware';
 import { signupUser, validateSignupRequest } from '../services/auth.service';
 import {
   clearAuthCookies,
+  readCookie,
   setAuthCookies,
 } from '../services/cookie.service';
 import {
@@ -99,19 +100,10 @@ export function createLoginController(
   };
 }
 
-export function createMeController(
-  prisma: PrismaClient,
-  auth: AuthConfig,
-): RequestHandler {
+export function createMeController(prisma: PrismaClient): RequestHandler {
   return async (request, response) => {
-    const accessToken = readCookie(request, ACCESS_TOKEN_COOKIE);
-
-    if (accessToken === undefined) {
-      response.status(401).json({ error: 'Not authenticated.' });
-      return;
-    }
-
-    const result = await getSessionUser(prisma, accessToken, auth);
+    const payload = getAuthPayload(request);
+    const result = await getSessionUser(prisma, payload.sub);
 
     if (!result.ok) {
       response.status(401).json({ error: 'Not authenticated.' });
@@ -202,16 +194,4 @@ function loginFailure(reason: LoginFailureReason): {
     status: 401,
     error: 'Email or password is incorrect.',
   };
-}
-
-function readCookie(request: Request, name: string): string | undefined {
-  const cookies: unknown = request.cookies;
-
-  if (typeof cookies !== 'object' || cookies === null) {
-    return undefined;
-  }
-
-  const token = (cookies as Record<string, unknown>)[name];
-
-  return typeof token === 'string' && token.length > 0 ? token : undefined;
 }

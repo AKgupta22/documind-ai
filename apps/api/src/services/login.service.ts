@@ -63,17 +63,10 @@ export function validateLoginRequest(body: unknown): LoginValidationResult {
 
 export async function getSessionUser(
   prisma: PrismaClient,
-  accessToken: string,
-  auth: AuthConfig,
+  userId: string,
 ): Promise<SessionResult> {
-  const payload = verifyToken(accessToken, auth.jwtSalt, 'access');
-
-  if (payload === null) {
-    return { ok: false };
-  }
-
   const user = await prisma.user.findUnique({
-    where: { id: payload.sub },
+    where: { id: userId },
     select: {
       id: true,
       fullname: true,
