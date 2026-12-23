@@ -134,7 +134,7 @@ export function ProfileSection() {
         <div>
           <p className="text-sm font-medium">{name || 'DocuMind user'}</p>
           <p className="text-xs text-foreground-muted">
-            Click your avatar to upload a JPG, PNG, or WebP up to 5 MB.
+            Click your avatar to upload a JPG or PNG up to 5 MB.
           </p>
         </div>
       </div>
